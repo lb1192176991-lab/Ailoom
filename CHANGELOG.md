@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/li4nee/Ailoom/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* **bots:** choose a default locale in the widget install screen ([#124](https://github.com/li4nee/Ailoom/issues/124)) ([57f2315](https://github.com/li4nee/Ailoom/commit/57f2315b8ea1bd8cf2e5f22f8fbdeb803d252dca))
+
+
+### Bug Fixes
+
+* **account:** handle denied clipboard access for MFA recovery codes ([#147](https://github.com/li4nee/Ailoom/issues/147)) ([fb4c32e](https://github.com/li4nee/Ailoom/commit/fb4c32ebe165d76e19be8927e391bb9ee4429317)), closes [#130](https://github.com/li4nee/Ailoom/issues/130)
+* **deps:** patch css-what advisories ([#126](https://github.com/li4nee/Ailoom/issues/126)) ([383367a](https://github.com/li4nee/Ailoom/commit/383367a5921b21dc534495cc7630a2f411609f2a))
+* **release:** dispatch publish workflows ([#102](https://github.com/li4nee/Ailoom/issues/102)) ([473c224](https://github.com/li4nee/Ailoom/commit/473c224b5077ba5bf74a82ec2c45cc76ace71cfc))
+* **widget:** show the bot initial when its avatar image fails to load ([#146](https://github.com/li4nee/Ailoom/issues/146)) ([3feb3fa](https://github.com/li4nee/Ailoom/commit/3feb3fab020eaa45ee89f9736f00d88be54be44e)), closes [#137](https://github.com/li4nee/Ailoom/issues/137)
+
 ## [0.2.0](https://github.com/li4nee/Ailoom/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 ### Features
