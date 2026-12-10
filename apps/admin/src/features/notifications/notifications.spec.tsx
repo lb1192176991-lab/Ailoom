@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   useNotificationPreferences: vi.fn(),
   useSaveNotificationPreferences: vi.fn(),
   markRead: { mutateAsync: vi.fn() },
-  markAll: { mutate: vi.fn(), isPending: false },
+  markAll: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
   save: {
     mutateAsync: vi.fn(),
     mutate: vi.fn((_preferences: unknown, options: { onSuccess: () => void }) => {
@@ -31,6 +31,7 @@ vi.mock('./api', () => ({
   useSaveNotificationPreferences: mocks.useSaveNotificationPreferences,
 }));
 
+import { strings } from '@/strings';
 import { renderWithQuery } from '@/test/render';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -67,6 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.markRead.mutateAsync.mockResolvedValue(notification({ readAt: new Date().toISOString() }));
   mocks.markAll.mutate = vi.fn();
+  mocks.markAll.mutateAsync = vi.fn().mockResolvedValue({ updated: 1 });
   mocks.save.mutate.mockImplementation((_preferences, options) => {
     options.onSuccess();
   });
@@ -123,12 +125,34 @@ describe('NotificationBell', () => {
     const trigger = screen.getByRole('button', { name: 'Notifications, 1 unread' });
     await user.click(trigger);
     await user.click(screen.getByRole('button', { name: /Mark all read/ }));
-    expect(mocks.markAll.mutate).toHaveBeenCalledOnce();
+    expect(mocks.markAll.mutateAsync).toHaveBeenCalledOnce();
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('announces a failed mark-all-read and recovers on retry', async () => {
+    const user = userEvent.setup();
+    mocks.markAll.mutateAsync
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({ updated: 1 });
+    renderWithQuery(<NotificationBell workspaceId={WORKSPACE_ID} />);
+    await user.click(screen.getByRole('button', { name: 'Notifications, 1 unread' }));
+    await user.click(screen.getByRole('button', { name: /Mark all read/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      strings.notifications.markAllReadError,
+    );
+    // The unread count is not optimistically cleared while the request failed.
+    expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Mark all read/ }));
+    expect(mocks.markAll.mutateAsync).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   it('navigates correction notifications to the suggestions queue', async () => {
