@@ -17,12 +17,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 import { WorkspaceRoleProvider } from '@/components/role-gate';
 import { strings } from '@/strings';
-import { mockApi } from '@/test/fetch';
+import { apiError, mockApi } from '@/test/fetch';
 import { renderWithQuery } from '@/test/render';
 import { type DocumentViewDto, type Role, type SourceDetailDto, type SourceDto } from '@app/shared';
 
 import { AddSourceDialog } from './components/add-source-dialog';
 import { DocumentViewer } from './components/document-viewer';
+import { FreshnessReport } from './components/freshness-report';
 import { SourceStatus } from './components/source-status';
 import { SourcesTable } from './components/sources-table';
 import { WarningList } from './components/warning-list';
@@ -309,5 +310,44 @@ describe('source detail', () => {
 
     expect(await screen.findByText('Refund policy')).toBeInTheDocument();
     expect(screen.getByText('2 chunks')).toBeInTheDocument();
+  });
+});
+
+describe('freshness report', () => {
+  const FRESHNESS_ITEM = {
+    documentId: '11111111-1111-4111-8111-111111111111',
+    sourceId: '22222222-2222-4222-8222-222222222222',
+    botId: '33333333-3333-4333-8333-333333333333',
+    title: 'Refund policy',
+    url: null,
+    status: 'active',
+    lastCheckedAt: '2026-01-02T00:00:00.000Z',
+    lastChangedAt: '2026-01-03T00:00:00.000Z',
+    unreachableSince: null,
+  };
+
+  it('offers a retry when the freshness request fails and recovers', async () => {
+    let failing = true;
+    const calls = mockApi({
+      [`GET /api/v1/workspaces/${WS}/bots`]: [200, []],
+      [`GET /api/v1/workspaces/${WS}/knowledge/freshness`]: () => {
+        if (failing) return [503, apiError('freshness_failed')];
+        return [200, { data: [FRESHNESS_ITEM], nextCursor: null }];
+      },
+    });
+    renderWithQuery(
+      <FreshnessReport workspaceId={WS} filters={{ days: 30 }} onChange={() => undefined} />,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(strings.app.genericError);
+    const retry = screen.getByRole('button', { name: strings.knowledge.freshness.retry });
+    expect(retry).toBeEnabled();
+
+    failing = false;
+    await userEvent.click(retry);
+
+    expect(await screen.findByText('Refund policy')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.url.includes('freshness'))).toHaveLength(2);
   });
 });
