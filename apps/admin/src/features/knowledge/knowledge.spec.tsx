@@ -664,12 +664,13 @@ describe('freshness report retry', () => {
     unreachableSince: null,
   };
 
-  it('offers a retry when the freshness request fails and recovers', async () => {
-    let failing = true;
+  it('keeps retry available after repeated failures and recovers', async () => {
+    let attempts = 0;
     const calls = mockApi({
       [`GET /api/v1/workspaces/${WS}/bots`]: [200, []],
       [`GET /api/v1/workspaces/${WS}/knowledge/freshness`]: () => {
-        if (failing) return [503, apiError('freshness_failed')];
+        attempts += 1;
+        if (attempts < 3) return [503, apiError('freshness_failed')];
         return [200, { data: [FRESHNESS_ITEM], nextCursor: null }];
       },
     });
@@ -678,14 +679,17 @@ describe('freshness report retry', () => {
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(strings.app.genericError);
-    const retry = screen.getByRole('button', { name: strings.knowledge.freshness.retry });
-    expect(retry).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.freshness.retry }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.url.includes('freshness'))).toHaveLength(2);
+      expect(screen.getByRole('alert')).toHaveTextContent(strings.app.genericError);
+      expect(screen.getByRole('button', { name: strings.knowledge.freshness.retry })).toBeEnabled();
+    });
 
-    failing = false;
-    await userEvent.click(retry);
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.freshness.retry }));
 
     expect(await screen.findByText('Refund policy')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(calls.filter((call) => call.url.includes('freshness'))).toHaveLength(2);
+    expect(calls.filter((call) => call.url.includes('freshness'))).toHaveLength(3);
   });
 });
